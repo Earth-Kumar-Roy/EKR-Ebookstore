@@ -1,0 +1,20 @@
+# Dependencies
+node_modules
+.pnp
+.pnp.js
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist
+dist-ssr
+.vercel
+
+# Logs & editor files
+*.local
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
