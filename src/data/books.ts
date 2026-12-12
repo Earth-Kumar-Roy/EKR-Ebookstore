@@ -27,7 +27,7 @@ export const BOOKS: Book[] = [
     title: 'HC Verma - Physics',
     marketPrice: 1410,
     sellingPrice: 199,
-    coverImage: '/covers/HC Verma.png',
+    coverImage: '/covers/HC-Verma.png',
   },
   {
     id: 'jee-3',
