@@ -3,6 +3,7 @@ import { Search, ShoppingBag, X } from 'lucide-react';
 import { BookCard } from './components/BookCard';
 import { CartDrawer } from './components/CartDrawer';
 import { CategoryFilter, type FilterCategory } from './components/CategoryFilter';
+import { PolicyModal, type PolicyTab } from './components/PolicyModal';
 import { BOOKS } from './data/books';
 import type { Book } from './types/store';
 
@@ -11,6 +12,7 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [cartItems, setCartItems] = useState<Book[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [activePolicy, setActivePolicy] = useState<PolicyTab | null>(null);
 
   const counts = useMemo<Record<FilterCategory, number>>(() => {
     const byCat: Record<FilterCategory, number> = {
@@ -180,18 +182,46 @@ export function App() {
           </div>
         )}
 
-        {/* Minimal Footer */}
-        <footer className="mt-12 flex flex-col gap-2 border-t border-stone-300 pt-5 text-xs text-stone-500 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            Support:{' '}
-            <a
-              href="mailto:earth.kumar.roy9752@gmail.com"
-              className="font-medium text-stone-700 underline underline-offset-2 hover:text-stone-950"
+        {/* Footer with Legal Policy Links */}
+        <footer className="mt-12 border-t border-stone-300 pt-5 text-xs text-stone-500">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-3">
+            <button
+              type="button"
+              onClick={() => setActivePolicy('terms')}
+              className="font-medium text-stone-700 underline underline-offset-2 hover:text-stone-950 cursor-pointer"
             >
-              earth.kumar.roy9752@gmail.com
-            </a>
+              Terms of Service
+            </button>
+            <span aria-hidden="true">•</span>
+            <button
+              type="button"
+              onClick={() => setActivePolicy('privacy')}
+              className="font-medium text-stone-700 underline underline-offset-2 hover:text-stone-950 cursor-pointer"
+            >
+              Privacy Policy
+            </button>
+            <span aria-hidden="true">•</span>
+            <button
+              type="button"
+              onClick={() => setActivePolicy('refund')}
+              className="font-medium text-stone-700 underline underline-offset-2 hover:text-stone-950 cursor-pointer"
+            >
+              Refund Policy
+            </button>
           </div>
-          <div>EKR e-Book Store • Earth Kumar Roy (E.K.R.)</div>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              Support:{' '}
+              <a
+                href="mailto:earth.kumar.roy9752@gmail.com"
+                className="font-medium text-stone-700 underline underline-offset-2 hover:text-stone-950"
+              >
+                earth.kumar.roy9752@gmail.com
+              </a>
+            </div>
+            <div>EKR e-Book Store • Earth Kumar Roy (E.K.R.)</div>
+          </div>
         </footer>
       </main>
 
@@ -201,6 +231,12 @@ export function App() {
         items={cartItems}
         onRemoveItem={handleRemoveItem}
         onClearCart={handleClearCart}
+      />
+
+      <PolicyModal
+        activeTab={activePolicy}
+        onSelectTab={setActivePolicy}
+        onClose={() => setActivePolicy(null)}
       />
     </div>
   );
