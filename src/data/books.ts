@@ -217,12 +217,5 @@ export const BOOKS: Book[] = [
     sellingPrice: 1,
     coverImage: '/covers/Tactics time  1001 - Chess.png',
   },
-  {
-    id: 'tst-3',
-    category: 'Test',
-    title: 'The Game of Growth Sample Reading Page',
-    marketPrice: 50,
-    sellingPrice: 1,
-    coverImage: '/covers/The Game of Growth.png',
-  },
+  
 ];
