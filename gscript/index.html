@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Order &amp; Track eBook — EKR Bookstore</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #faf8f5;
+      color: #1c1917;
+    }
+    .font-editorial {
+      font-family: 'Newsreader', Georgia, serif;
+    }
+  </style>
+  <script>
+    function showForm(formName) {
+      const orderSection = document.getElementById('orderForm');
+      const trackSection = document.getElementById('trackForm');
+      const tabOrder = document.getElementById('tab-order');
+      const tabTrack = document.getElementById('tab-track');
+
+      if (formName === 'trackForm') {
+        orderSection.classList.add('hidden');
+        trackSection.classList.remove('hidden');
+
+        tabTrack.className =
+          'flex-1 rounded-md bg-stone-900 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white transition-colors cursor-pointer';
+        tabOrder.className =
+          'flex-1 rounded-md bg-transparent px-3.5 py-2 text-xs sm:text-sm font-semibold text-stone-600 hover:text-stone-950 transition-colors cursor-pointer';
+      } else {
+        trackSection.classList.add('hidden');
+        orderSection.classList.remove('hidden');
+
+        tabOrder.className =
+          'flex-1 rounded-md bg-stone-900 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white transition-colors cursor-pointer';
+        tabTrack.className =
+          'flex-1 rounded-md bg-transparent px-3.5 py-2 text-xs sm:text-sm font-semibold text-stone-600 hover:text-stone-950 transition-colors cursor-pointer';
+      }
+
+      document.getElementById('status').innerText = '';
+      document.getElementById('statusTrack').innerText = '';
+    }
+
+    function validateForm() {
+      var name = document.getElementById('name').value.trim();
+      var contact = document.getElementById('contact').value.trim();
+      var bookName = document.getElementById('bookName').value.trim();
+      var price = document.getElementById('price').value.trim();
+      var errorMessage = '';
+      var emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      var phonePattern = /^\d{10}$/;
+
+      if (name === '' || contact === '' || bookName === '') {
+        errorMessage += 'Please fill the mandatory fields: Name, Contact, and Book Name.\n';
+      }
+
+      if (contact !== '') {
+        if (!emailPattern.test(contact) && !phonePattern.test(contact)) {
+          errorMessage += 'Enter a valid email address or a valid 10-digit phone number.\n';
+        }
+      }
+
+      if (errorMessage !== '') {
+        alert(errorMessage);
+        return false;
+      }
+
+      var statusEl = document.getElementById('status');
+      var submitBtn = document.getElementById('orderSubmitBtn');
+      statusEl.className = 'mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900';
+      statusEl.innerText = 'Submitting your request and generating Tracking ID...';
+      submitBtn.disabled = true;
+      submitBtn.classList.add('opacity-60');
+
+      google.script.run
+        .withSuccessHandler(function (response) {
+          submitBtn.disabled = false;
+          submitBtn.classList.remove('opacity-60');
+
+          if (response && response.includes('Your Tracking ID is')) {
+            statusEl.className =
+              'mt-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-xs leading-relaxed font-medium text-emerald-900';
+            statusEl.innerText = response;
+
+            const trackingID = response.match(/Your Tracking ID is (\w+)/)[1];
+            document.getElementById('trackingID').value = trackingID;
+
+            downloadOrderDetails1({
+              name: name,
+              contact: contact,
+              bookName: bookName,
+              optionalPrice: price,
+              trackingId: trackingID,
+            });
+
+            document.getElementById('name').value = '';
+            document.getElementById('contact').value = '';
+            document.getElementById('bookName').value = '';
+            document.getElementById('price').value = '';
+          } else {
+            statusEl.className =
+              'mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700';
+            statusEl.innerText = 'An error occurred. Please try again.';
+          }
+        })
+        .withFailureHandler(function (err) {
+          submitBtn.disabled = false;
+          submitBtn.classList.remove('opacity-60');
+          statusEl.className =
+            'mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700';
+          statusEl.innerText = 'Request failed: ' + (err && err.message ? err.message : 'Please try again.');
+        })
+        .submitOrder(name, contact, bookName, price);
+
+      return false;
+    }
+
+    function validateTrackingID() {
+      var trackingID = document.getElementById('trackingIDTrack').value.trim().toUpperCase();
+      if (trackingID === '') {
+        alert('Please enter a Tracking ID.');
+        return false;
+      }
+
+      var statusTrackEl = document.getElementById('statusTrack');
+      var trackBtn = document.getElementById('trackSubmitBtn');
+      statusTrackEl.className =
+        'mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900';
+      statusTrackEl.innerText = 'Fetching order status...';
+      trackBtn.disabled = true;
+      trackBtn.classList.add('opacity-60');
+
+      google.script.run
+        .withSuccessHandler(function (response) {
+          trackBtn.disabled = false;
+          trackBtn.classList.remove('opacity-60');
+          displayOrderDetails(response);
+        })
+        .withFailureHandler(function (err) {
+          trackBtn.disabled = false;
+          trackBtn.classList.remove('opacity-60');
+          statusTrackEl.className =
+            'mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700';
+          statusTrackEl.innerText = 'Error fetching order: ' + (err && err.message ? err.message : 'Try again.');
+        })
+        .fetchOrderDetails(trackingID);
+
+      return false;
+    }
+
+    function formatDate(dateString) {
+      if (!dateString || typeof dateString !== 'string' || !dateString.includes(' ')) {
+        return dateString || 'Not available';
+      }
+      var datePart = dateString.split(' ')[0];
+      var timePart = dateString.split(' ')[1];
+      if (datePart.length < 8 || timePart.length < 6) return dateString;
+
+      var day = datePart.slice(0, 2);
+      var month = datePart.slice(2, 4);
+      var year = datePart.slice(4, 8);
+      var hours = timePart.slice(0, 2);
+      var minutes = timePart.slice(2, 4);
+      var seconds = timePart.slice(4, 6);
+
+      return day + '-' + month + '-' + year + ' ' + hours + ':' + minutes + ':' + seconds;
+    }
+
+    function displayOrderDetails(response) {
+      var statusTrackEl = document.getElementById('statusTrack');
+      var detailsBox = document.getElementById('orderDetails');
+
+      if (!response || response.error) {
+        statusTrackEl.className =
+          'mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700';
+        statusTrackEl.innerText = (response && response.error) || 'Tracking ID not found.';
+        detailsBox.style.display = 'none';
+        return;
+      }
+
+      statusTrackEl.className = '';
+      statusTrackEl.innerText = '';
+      detailsBox.style.display = 'block';
+
+      document.getElementById('trackingIdDisplay').innerText = response.trackingId;
+      document.getElementById('nameDisplay').innerText = response.name;
+      document.getElementById('contactDisplay').innerText = response.contact;
+      document.getElementById('dateOrderedDisplay').innerText = formatDate(response.dateOrdered);
+      document.getElementById('bookNameDisplay').innerText = response.bookName;
+      document.getElementById('optionalPriceDisplay').innerText =
+        response.optionalPrice ? '₹' + response.optionalPrice : 'Not provided';
+
+      var availabilityMessage = response.bookAvailability
+        ? String(response.bookAvailability).toLowerCase() === 'y'
+          ? 'Available'
+          : 'Unavailable'
+        : "Seller hasn't viewed your order";
+      document.getElementById('availabilityDisplay').innerText = availabilityMessage;
+
+      document.getElementById('priceAskedDisplay').innerText =
+        response.priceAsked ? '₹' + response.priceAsked : "Seller hasn't viewed your order";
+
+      var amountPaidMessage =
+        !response.amountPaid || response.amountPaid === '-' ? 'Unpaid' : '₹' + response.amountPaid;
+      document.getElementById('amountPaidDisplay').innerText = amountPaidMessage;
+
+      var finalStatusMessage;
+      var statusBadgeClass;
+
+      if (!response.finalStatus) {
+        finalStatusMessage = 'eBook not delivered';
+        statusBadgeClass =
+          'inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900';
+      } else if (String(response.finalStatus).toLowerCase() === 'y') {
+        finalStatusMessage = 'eBook delivered, purchase confirmed';
+        statusBadgeClass =
+          'inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900';
+      } else if (response.finalStatus === '-') {
+        finalStatusMessage = 'Order rejected';
+        statusBadgeClass =
+          'inline-flex items-center rounded-full border border-red-300 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-800';
+      } else {
+        finalStatusMessage = String(response.finalStatus);
+        statusBadgeClass =
+          'inline-flex items-center rounded-full border border-stone-300 bg-stone-100 px-2.5 py-0.5 text-xs font-semibold text-stone-800';
+      }
+
+      var statusElement = document.getElementById('finalStatusDisplay');
+      statusElement.innerText = finalStatusMessage;
+      statusElement.className = statusBadgeClass;
+
+      var isDelivered =
+        response.finalStatus && String(response.finalStatus).toLowerCase() === 'y';
+      document.getElementById('billMessage').innerText = isDelivered
+        ? 'Your official receipt is ready to download below.'
+        : 'Bill becomes available once the eBook is delivered.';
+
+      var downloadButton = document.getElementById('downloadButtonTrack');
+      downloadButton.style.display = isDelivered ? 'flex' : 'none';
+      downloadButton.onclick = function () {
+        downloadOrderDetails(response);
+      };
+    }
+
+    function copyUPI() {
+      var upiText = 'earth.kumar.roy9752@oksbi';
+      var copyBtn = document.getElementById('copyUpiBtn');
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(upiText);
+      } else {
+        const hiddenInput = document.getElementById('hidden-upi');
+        hiddenInput.select();
+        hiddenInput.setSelectionRange(0, 99999);
+        document.execCommand('copy');
+      }
+
+      copyBtn.innerText = 'Copied';
+      setTimeout(function () {
+        copyBtn.innerText = 'Copy';
+      }, 1800);
+    }
+
+    function downloadOrderDetails1(orderDetails) {
+      var content =
+        'EKR Bookstore\n' +
+        'Custom eBook Order Request\n' +
+        'Date and Time: ' + new Date().toLocaleString() + '\n' +
+        'sites.google.com/view/ekr-bookstore\n\n' +
+        'Name: ' + orderDetails.name + '\n' +
+        'Email/Phone: ' + orderDetails.contact + '\n' +
+        'Name of the Book: ' + orderDetails.bookName + '\n' +
+        'How much do you want to pay (Optional): ' + (orderDetails.optionalPrice || 'Not provided') + '\n' +
+        'Tracking ID: ' + orderDetails.trackingId + '\n\n' +
+        'Keep this Tracking ID to check order availability and delivery status.';
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      var lines = content.split('\n');
+      var y = 20;
+
+      lines.forEach(function (line) {
+        doc.text(line, 15, y);
+        y += 9;
+      });
+
+      doc.save('OrderDetails_' + orderDetails.trackingId + '.pdf');
+    }
+
+    function downloadOrderDetails(orderDetails) {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      doc.setFontSize(18);
+      doc.setTextColor(28, 25, 23);
+      doc.setFont('helvetica', 'bold');
+      doc.text('EKR Bookstore', 105, 20, { align: 'center' });
+      doc.setFontSize(13);
+      doc.setTextColor(180, 83, 9);
+      doc.text('Order Receipt & Delivery Confirmation', 105, 28, { align: 'center' });
+
+      doc.setLineWidth(0.5);
+      doc.setDrawColor(214, 211, 209);
+      doc.line(20, 34, 190, 34);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+      doc.setTextColor(87, 83, 78);
+      doc.text('Generated: ' + new Date().toLocaleString(), 20, 44);
+
+      doc.setFontSize(13);
+      doc.setTextColor(28, 25, 23);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Customer Information', 20, 56);
+
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(68, 64, 60);
+      doc.text('Name:', 20, 65);
+      doc.setFont('helvetica', 'bold');
+      doc.text(String(orderDetails.name), 65, 65);
+
+      doc.setFont('helvetica', 'normal');
+      doc.text('Email / Phone:', 20, 73);
+      doc.setFont('helvetica', 'bold');
+      doc.text(String(orderDetails.contact), 65, 73);
+
+      doc.setFontSize(13);
+      doc.setTextColor(28, 25, 23);
+      doc.text('Book Information', 20, 88);
+
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(68, 64, 60);
+      doc.text('Book Title: ' + orderDetails.bookName, 20, 97);
+      doc.text('Date Ordered: ' + formatDate(orderDetails.dateOrdered), 20, 105);
+      doc.text('Tracking ID: ' + orderDetails.trackingId, 20, 113);
+
+      doc.setFontSize(13);
+      doc.setTextColor(28, 25, 23);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Payment Information', 20, 128);
+
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(68, 64, 60);
+      doc.text(
+        'Offered Price (Optional): ' + (orderDetails.optionalPrice || 'Not provided'),
+        20,
+        137
+      );
+      doc.text(
+        'Price Asked: ' + (orderDetails.priceAsked || "Seller hasn't viewed your order"),
+        20,
+        145
+      );
+      doc.text(
+        'Amount Paid: ' +
+          (!orderDetails.amountPaid || orderDetails.amountPaid === '-'
+            ? 'Unpaid'
+            : orderDetails.amountPaid),
+        20,
+        153
+      );
+
+      doc.setFontSize(13);
+      doc.setTextColor(28, 25, 23);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Order Status', 20, 168);
+
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(68, 64, 60);
+      doc.text(
+        'Book Availability: ' +
+          (orderDetails.bookAvailability
+            ? String(orderDetails.bookAvailability).toLowerCase() === 'y'
+              ? 'Available'
+              : 'Unavailable'
+            : "Seller hasn't viewed your order"),
+        20,
+        177
+      );
+      doc.text(
+        'Final Order Status: ' +
+          (orderDetails.finalStatus
+            ? String(orderDetails.finalStatus).toLowerCase() === 'y'
+              ? 'eBook delivered, purchase confirmed'
+              : 'Order rejected'
+            : 'eBook not delivered'),
+        20,
+        185
+      );
+
+      doc.setFontSize(13);
+      doc.setTextColor(4, 120, 87);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Thank you for your purchase!', 20, 202);
+
+      doc.setFontSize(11);
+      doc.setTextColor(180, 83, 9);
+      doc.text('Visit EKR e-Book Store:', 105, 276, { align: 'center' });
+      doc.textWithLink('sites.google.com/view/ekr-bookstore', 105, 283, {
+        url: 'https://sites.google.com/view/ekr-bookstore',
+        align: 'center',
+      });
+
+      doc.save('Bill_' + orderDetails.trackingId + '.pdf');
+    }
+  </script>
+</head>
+<body onload="showForm('orderForm')" class="min-h-screen px-4 py-6 sm:px-6">
+  <main class="mx-auto w-full max-w-lg">
+    <!-- Top Card Header -->
+    <div class="rounded-xl border border-stone-300 border-t-4 border-t-amber-700 bg-white p-5 shadow-xs sm:p-6">
+      <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-800">
+        EKR e-Book Store
+      </p>
+      <h1 class="font-editorial mt-1.5 text-2xl font-bold tracking-tight text-stone-950 sm:text-3xl">
+        Request &amp; Track an eBook
+      </h1>
+      <p class="mt-1.5 text-xs leading-relaxed text-stone-600 sm:text-sm">
+        Request titles not yet in the main catalog or check the live status of an existing order using your 8-character Tracking ID.
+      </p>
+
+      <!-- Mode Switcher Tabs -->
+      <div
+        role="tablist"
+        aria-label="Order or track modes"
+        class="mt-5 flex rounded-lg border border-stone-200 bg-[#faf8f5] p-1"
+      >
+        <button
+          id="tab-order"
+          type="button"
+          role="tab"
+          onclick="showForm('orderForm')"
+          class="flex-1 rounded-md bg-stone-900 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white transition-colors cursor-pointer"
+        >
+          Request Custom eBook
+        </button>
+        <button
+          id="tab-track"
+          type="button"
+          role="tab"
+          onclick="showForm('trackForm')"
+          class="flex-1 rounded-md bg-transparent px-3.5 py-2 text-xs sm:text-sm font-semibold text-stone-600 hover:text-stone-950 transition-colors cursor-pointer"
+        >
+          Track Order Status
+        </button>
+      </div>
+    </div>
+
+    <!-- Custom Order Form Card -->
+    <section
+      id="orderForm"
+      class="mt-4 rounded-xl border border-stone-300 bg-white p-5 shadow-xs sm:p-6"
+    >
+      <div class="border-b border-stone-200 pb-3">
+        <h2 class="font-editorial text-xl font-bold text-stone-950">Order an eBook</h2>
+        <p class="mt-0.5 text-xs text-stone-500">
+          An 8-character Tracking ID and PDF slip will be generated immediately on submission.
+        </p>
+      </div>
+
+      <form onsubmit="return validateForm()" class="mt-4 space-y-4">
+        <div>
+          <label for="name" class="block text-xs font-semibold text-stone-700">
+            Full Name <span class="text-red-600">*</span>
+          </label>
+          <input
+            type="text"
+            id="name"
+            required
+            placeholder="Enter your name"
+            class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="contact" class="block text-xs font-semibold text-stone-700">
+            Email Address or 10-Digit Mobile <span class="text-red-600">*</span>
+          </label>
+          <input
+            type="text"
+            id="contact"
+            required
+            oninput="this.value = String(this.value)"
+            placeholder="you@example.com or 9876543210"
+            class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="bookName" class="block text-xs font-semibold text-stone-700">
+            Book Title &amp; Author / Edition <span class="text-red-600">*</span>
+          </label>
+          <input
+            type="text"
+            id="bookName"
+            required
+            placeholder="e.g., Signals and Systems - Oppenheim"
+            class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="price" class="block text-xs font-semibold text-stone-700">
+            Budget / Offer Price in ₹ <span class="font-normal text-stone-400">(optional)</span>
+          </label>
+          <input
+            type="text"
+            id="price"
+            placeholder="e.g., 150"
+            class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:outline-none"
+          />
+        </div>
+
+        <button
+          id="orderSubmitBtn"
+          type="submit"
+          class="w-full rounded-lg bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-amber-800 cursor-pointer"
+        >
+          Submit Order Request
+        </button>
+
+        <div id="status"></div>
+        <input type="hidden" id="trackingID" />
+      </form>
+    </section>
+
+    <!-- Track Order Form Card -->
+    <section
+      id="trackForm"
+      class="mt-4 hidden rounded-xl border border-stone-300 bg-white p-5 shadow-xs sm:p-6"
+    >
+      <div class="border-b border-stone-200 pb-3">
+        <h2 class="font-editorial text-xl font-bold text-stone-950">Track Order</h2>
+        <p class="mt-0.5 text-xs text-stone-500">
+          Enter your 8-character Tracking ID to view availability, quoted price, and delivery status.
+        </p>
+      </div>
+
+      <form onsubmit="return validateTrackingID()" class="mt-4 space-y-4">
+        <div>
+          <label for="trackingIDTrack" class="block text-xs font-semibold text-stone-700">
+            Tracking ID <span class="text-red-600">*</span>
+          </label>
+          <input
+            type="text"
+            id="trackingIDTrack"
+            required
+            placeholder="e.g., A7K9P2QX"
+            class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm font-mono uppercase tracking-wider text-stone-900 placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder:text-stone-400 focus:border-stone-900 focus:outline-none"
+          />
+        </div>
+
+        <button
+          id="trackSubmitBtn"
+          type="submit"
+          class="w-full rounded-lg bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-stone-800 cursor-pointer"
+        >
+          Check Status
+        </button>
+
+        <div id="statusTrack"></div>
+
+        <!-- Order Details Result Card -->
+        <div
+          id="orderDetails"
+          style="display: none;"
+          class="mt-5 space-y-4 rounded-xl border border-stone-300 bg-[#faf8f5] p-4"
+        >
+          <div class="flex items-center justify-between border-b border-stone-200 pb-2.5">
+            <h3 class="text-sm font-bold text-stone-950">Order Summary</h3>
+            <span id="finalStatusDisplay"></span>
+          </div>
+
+          <!-- UPI Payment Box -->
+          <div class="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-xs">
+            <div class="truncate text-stone-800">
+              <span class="font-semibold text-stone-950">UPI ID:</span>{' '}
+              <span id="upi-id" class="font-mono text-amber-950">earth.kumar.roy9752@oksbi</span>
+            </div>
+            <button
+              id="copyUpiBtn"
+              type="button"
+              onclick="copyUPI()"
+              class="shrink-0 rounded border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+            >
+              Copy
+            </button>
+          </div>
+          <input
+            type="text"
+            value="earth.kumar.roy9752@oksbi"
+            id="hidden-upi"
+            aria-hidden="true"
+            tabindex="-1"
+            class="sr-only"
+          />
+
+          <!-- Key-Value Metadata Grid -->
+          <dl class="divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white px-3.5 text-xs">
+            <div class="flex justify-between gap-3 py-2.5">
+              <dt class="text-stone-500">Tracking ID</dt>
+              <dd id="trackingIdDisplay" class="font-mono font-bold text-stone-950"></dd>
+            </div>
+            <div class="flex justify-between gap-3 py-2.5">
+              <dt class="text-stone-500">Customer Name</dt>
+              <dd id="nameDisplay" class="font-semibold text-stone-900 text-right"></dd>
+            </div>
+            <div class="flex justify-between gap-3 py-2.5">
+              <dt class="text-stone-500">Email / Phone</dt>
+              <dd id="contactDisplay" class="font-medium text-stone-800 text-right"></dd>
+            </div>
+            <div class="flex justify-between gap-3 py-2.5">
+              <dt class="text-stone-500">Date Ordered</dt>
+              <dd id="dateOrderedDisplay" class="tabular-nums text-stone-800 text-right"></dd>
+            </div>
+            <div class="flex justify-between gap-3 py-2.5">
+              <dt class="text-stone-500">Book Requested</dt>
+              <dd id="bookNameDisplay" class="font-semibold text-stone-950 text-right"></dd>
+            </div>
+            <div class="flex justify-between gap-3 py-2.5">
+              <dt class="text-stone-500">Offered Price</dt>
+              <dd id="optionalPriceDisplay" class="tabular-nums text-stone-800 text-right"></dd>
+            </div>
+            <div class="flex justify-between gap-3 py-2.5">
+              <dt class="text-stone-500">Availability</dt>
+              <dd id="availabilityDisplay" class="font-semibold text-stone-900 text-right"></dd>
+            </div>
+            <div class="flex justify-between gap-3 py-2.5">
+              <dt class="text-stone-500">Price Asked</dt>
+              <dd id="priceAskedDisplay" class="font-semibold tabular-nums text-stone-900 text-right"></dd>
+            </div>
+            <div class="flex justify-between gap-3 py-2.5">
+              <dt class="text-stone-500">Amount Paid</dt>
+              <dd id="amountPaidDisplay" class="font-bold tabular-nums text-stone-950 text-right"></dd>
+            </div>
+          </dl>
+
+          <p id="billMessage" class="text-center text-[11px] text-stone-500"></p>
+
+          <button
+            id="downloadButtonTrack"
+            type="button"
+            style="display: none;"
+            class="w-full items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-emerald-800 cursor-pointer"
+          >
+            Download Official Bill (PDF)
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <footer class="mt-6 text-center text-[11px] text-stone-500">
+      EKR e-Book Store • Need help?{' '}
+      <a
+        href="mailto:earth.kumar.roy9752@gmail.com"
+        class="font-medium text-stone-700 underline underline-offset-2 hover:text-stone-950"
+      >
+        earth.kumar.roy9752@gmail.com
+      </a>
+    </footer>
+  </main>
+</body>
+</html>

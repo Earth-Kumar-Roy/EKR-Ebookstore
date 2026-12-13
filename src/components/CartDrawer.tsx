@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, ShieldCheck, Trash2, X } from 'lucide-react';
 import type {
   Book,
@@ -15,7 +15,18 @@ interface CartDrawerProps {
   onClearCart: () => void;
 }
 
-async function parseJsonSafe<T>(response: Response, endpointLabel: string): Promise<T & { error?: string }> {
+interface OrderReceipt {
+  paymentId: string;
+  orderId: string;
+  amountPaid: number;
+  booksCount: number;
+  email: string;
+}
+
+async function parseJsonSafe<T>(
+  response: Response,
+  endpointLabel: string
+): Promise<T & { error?: string }> {
   const rawText = await response.text();
   if (!rawText) {
     throw new Error(
@@ -45,13 +56,24 @@ export function CartDrawer({
   const [submitting, setSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
-  const [receipt, setReceipt] = useState<{
-    paymentId: string;
-    orderId: string;
-    amountPaid: number;
-    booksCount: number;
-    email: string;
-  } | null>(null);
+  const [receipt, setReceipt] = useState<OrderReceipt | null>(null);
+
+  // Clear stale order receipt as soon as new items are added to the bag
+  useEffect(() => {
+    if (items.length > 0 && receipt) {
+      setReceipt(null);
+      setErrorMessage('');
+      setStatusMessage('');
+    }
+  }, [items.length, receipt]);
+
+  // Reset transient error/status banners when opening or closing the drawer
+  useEffect(() => {
+    if (!isOpen && !submitting) {
+      setErrorMessage('');
+      setStatusMessage('');
+    }
+  }, [isOpen, submitting]);
 
   if (!isOpen) return null;
 
@@ -123,7 +145,7 @@ export function CartDrawer({
         amount: orderData.amount,
         currency: orderData.currency || 'INR',
         name: 'EKR e-Book Store',
-        description: `${items.length} eBook${items.length > 1 ? 's' : ''} — Instant Gmail Delivery`,
+        description: `${items.length} eBook${items.length > 1 ? 's' : ''} — Instant Email Delivery`,
         order_id: orderData.orderId,
         prefill: {
           name: name.trim(),
@@ -269,7 +291,10 @@ export function CartDrawer({
                 ))}
               </ul>
 
-              <form onSubmit={handleCheckout} className="space-y-3 rounded-lg border border-stone-300 bg-white p-4">
+              <form
+                onSubmit={handleCheckout}
+                className="space-y-3 rounded-lg border border-stone-300 bg-white p-4"
+              >
                 <h3 className="text-sm font-semibold text-stone-900">Delivery Details</h3>
 
                 <div>
@@ -302,6 +327,9 @@ export function CartDrawer({
                     placeholder="you@example.com"
                     className="mt-1 w-full rounded border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:border-stone-800 focus:outline-none"
                   />
+                  <p className="mt-1 text-[11px] font-medium text-amber-800">
+                    Please enter your email address carefully — PDF download links are sent by email only.
+                  </p>
                 </div>
 
                 <div>
@@ -339,8 +367,16 @@ export function CartDrawer({
                   </div>
                 </div>
 
+                <p className="text-[11px] leading-normal text-stone-500">
+                  By paying, you accept the Terms of Service, Privacy Policy, and final digital sale
+                  terms (no refunds after delivery).
+                </p>
+
                 {errorMessage && (
-                  <p role="alert" className="rounded border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+                  <p
+                    role="alert"
+                    className="rounded border border-red-200 bg-red-50 p-2.5 text-xs text-red-700"
+                  >
                     {errorMessage}
                   </p>
                 )}
