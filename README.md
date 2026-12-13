@@ -1,75 +1,71 @@
-# React + TypeScript + Vite
+# EKR e-Book Store
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+> **Main Motto:** Successful Working Payment Integration
 
-Currently, two official plugins are available:
+A live, production e-commerce storefront for purchasing digital study and reference eBooks—actively running with verified purchases.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+🌐 **Live Storefront:** [https://sites.google.com/view/ekr-bookstore](https://sites.google.com/view/ekr-bookstore)
 
-## React Compiler
+---
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Overview
 
-## Expanding the ESLint configuration
+**EKR e-Book Store** is a streamlined, login-free digital bookstore designed purely for frictionless eBook purchasing. Buyers do not need to create an account or log in—users simply select their books, complete a single payment, and receive direct PDF download links straight to their email inbox.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+### What Improved: Previous vs. Present Version
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+| Feature | Previous Version | Present Version |
+| :--- | :--- | :--- |
+| **Multi-Book Checkout** | Buying 5 books required **5 separate transactions** | All **5 books can be bought at once** in a single unified payment |
+| **Account Requirement** | No login required | No login page or user account storage — select books & pay directly |
+| **Order Fulfillment** | Manual/delayed handling | Automated **instant email delivery** with direct download links upon payment verification |
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+---
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## System Architecture
 
+```text
+[ Google Sites Storefront ]  ──▶  Embedded React + TypeScript Frontend (Vercel)
+                                           │
+                                           ▼  (Unified Multi-Book Cart)
+                                  [ /api/create-order ]
+                                           │
+                                           ▼
+                              [ Razorpay Payment Gateway ]
+                                           │
+                                           ▼  (HMAC-SHA256 Verification)
+                                 [ /api/verify-payment ]
+                                           │
+                                           ▼
+                            [ Google Apps Script Webhook ]
+                                 ├──▶ Logs order to Google Sheets (Transactions)
+                                 └──▶ Emails direct PDF download links to buyer
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+1. **Storefront UI (React + Vite + Tailwind CSS):** Section-wise book catalog (`JEE/NEET`, `Engineering`, `Trading & Markets`, `Sample / ₹1`) with a multi-book bag drawer and interactive detail modals.
+2. **Serverless Payment API (Vercel Functions):**
+   - `api/create-order.ts` calculates exact server-side totals for all selected books and initializes a single Razorpay order.
+   - `api/verify-payment.ts` verifies the Razorpay `HMAC-SHA256` signature before triggering fulfillment.
+3. **Automated Email Fulfillment (Google Apps Script):** Upon verified payment, logs the transaction to Google Sheets and dispatches an email containing direct PDF download buttons to the buyer.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+---
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Connect & Contact
 
-```
+| Platform | Link |
+| :--- | :--- |
+| 💼 **LinkedIn** | [https://www.linkedin.com/in/earth-kumar-roy/](https://www.linkedin.com/in/earth-kumar-roy/) |
+| 🐦 **X / Twitter** | [https://x.com/Earth_Kumar_Roy](https://x.com/Earth_Kumar_Roy) |
+| 👤 **GitHub** | [https://github.com/Earth-Kumar-Roy](https://github.com/Earth-Kumar-Roy) |
+| 💬 **Leave a Message** | [https://sites.google.com/view/ekr1/leave-a-message](https://sites.google.com/view/ekr1/leave-a-message) |
+
+[LinkedIn](https://www.linkedin.com/in/earth-kumar-roy/) · [X](https://x.com/Earth_Kumar_Roy) · [GitHub](https://github.com/Earth-Kumar-Roy) · [Leave a Message](https://sites.google.com/view/ekr1/leave-a-message)
+
+---
+
+## 🙏 Acknowledgement
+
+- **Razorpay** for payment gateway infrastructure.
+- **Vercel** for frontend hosting and serverless API execution.
+- **Google Workspace (Sites, Apps Script, Drive & Sheets)** for storefront embedding, automated email delivery, and transaction logging.
+- Every reader and buyer supporting **EKR e-Book Store**.
