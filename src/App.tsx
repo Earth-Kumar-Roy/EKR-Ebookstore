@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { BookOpen, Check, Info, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react';
+import { BookOpen, Check, Info, Plus, Search, ShoppingBag, X } from 'lucide-react';
 import { BookCard } from './components/BookCard';
 import { CartDrawer } from './components/CartDrawer';
 import { CategoryFilter, type SectionCategory } from './components/CategoryFilter';
